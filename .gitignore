@@ -1,0 +1,17 @@
+# Build artifacts
+build/
+dist/
+*.o
+*.app/
+*.dSYM/
+
+# Local / sensitive files
+config.json
+*.local.json
+.env
+*.log
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
