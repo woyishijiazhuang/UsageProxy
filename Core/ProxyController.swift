@@ -17,8 +17,6 @@ final class ProxyController {
     private(set) var enabled = false
     private(set) var busy = false
     private(set) var statusMessage: String?
-    private(set) var lastDelay: Int?
-    private(set) var lastDelayNode: String?
 
     var onStateChange: (() -> Void)?
 
@@ -110,8 +108,6 @@ final class ProxyController {
         let secret = apiSecret
         busy = true
         statusMessage = nil
-        lastDelay = nil
-        lastDelayNode = nil
         onStateChange?()
 
         workQueue.async { [weak self] in
@@ -183,8 +179,6 @@ final class ProxyController {
                 self.api = nil
                 self.enabled = false
                 self.busy = false
-                self.lastDelay = nil
-                self.lastDelayNode = nil
                 self.statusMessage = nil
                 self.defaults.set(false, forKey: "proxyEnabled")
                 self.onStateChange?()
@@ -234,7 +228,10 @@ final class ProxyController {
     }
 
     func refreshSubscription(completion: ((Error?) -> Void)?) {
-        guard !busy else { completion?(nil); return }
+        guard !busy else {
+            completion?(ProxyError.operationInProgress)
+            return
+        }
         busy = true
         statusMessage = nil
         onStateChange?()
@@ -293,8 +290,6 @@ final class ProxyController {
                     self.api = newAPI ?? self.api
                     self.busy = false
                     self.statusMessage = nil
-                    self.lastDelay = nil
-                    self.lastDelayNode = nil
                     if !wasEnabled {
                         self.defaults.set(false, forKey: "proxyEnabled")
                     }
@@ -328,7 +323,7 @@ final class ProxyController {
         }
     }
 
-    // MARK: Node switching / latency
+    // MARK: Node switching
 
     func selectNode(_ tag: String, completion: ((Error?) -> Void)?) {
         guard !busy else { completion?(nil); return }
@@ -339,8 +334,6 @@ final class ProxyController {
         if !enabled {
             selectedTag = tag
             defaults.set(tag, forKey: "selectedTag")
-            lastDelay = nil
-            lastDelayNode = nil
             onStateChange?()
             completion?(nil)
             return
@@ -360,8 +353,6 @@ final class ProxyController {
                 if ok {
                     self.selectedTag = tag
                     self.defaults.set(tag, forKey: "selectedTag")
-                    self.lastDelay = nil
-                    self.lastDelayNode = nil
                     self.statusMessage = nil
                     self.onStateChange?()
                     completion?(nil)
@@ -371,38 +362,6 @@ final class ProxyController {
                     self.onStateChange?()
                     completion?(ProxyError.apiFailed("切换节点失败"))
                 }
-            }
-        }
-    }
-
-    func testLatency(completion: ((Int?) -> Void)?) {
-        guard !busy else { completion?(nil); return }
-        guard enabled, let api = api else { completion?(nil); return }
-        let selected = selectedTag
-        busy = true
-        statusMessage = nil
-        onStateChange?()
-
-        workQueue.async { [weak self] in
-            guard let self else { return }
-            var target = selected
-            if target == "auto" {
-                target = api.now(of: "auto") ?? api.now(of: "proxy") ?? "auto"
-            }
-            var delay = api.delay(tag: target)
-            if delay == nil, selected == "auto" {
-                delay = api.delay(tag: "auto")
-            }
-            DispatchQueue.main.async {
-                self.busy = false
-                if let delay = delay {
-                    self.lastDelay = delay
-                    self.lastDelayNode = self.selectedNodeName
-                } else {
-                    self.statusMessage = "测速失败"
-                }
-                self.onStateChange?()
-                completion?(delay)
             }
         }
     }

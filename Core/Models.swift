@@ -80,6 +80,7 @@ enum ProxyError: LocalizedError {
     case coreNotReady
     case apiFailed(String)
     case systemProxyFailed(String)
+    case operationInProgress
 
     var errorDescription: String? {
         switch self {
@@ -105,6 +106,8 @@ enum ProxyError: LocalizedError {
             return "核心 API 调用失败：\(detail)"
         case .systemProxyFailed(let detail):
             return "系统代理设置失败：\(detail)"
+        case .operationInProgress:
+            return "正在处理其他操作，请稍后重试"
         }
     }
 }

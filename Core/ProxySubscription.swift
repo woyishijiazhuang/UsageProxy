@@ -170,10 +170,6 @@ enum ProxySubscription {
         let port: Int
     }
 
-    static func hasOwnConfig() -> Bool {
-        FileManager.default.fileExists(atPath: AppPaths.subscriptionConfig.path)
-    }
-
     static func currentSubscriptionURLString() -> String? {
         guard let data = try? Data(contentsOf: AppPaths.subscriptionConfig),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

@@ -130,19 +130,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         nodeParent.submenu = nodeMenu
         menu.addItem(nodeParent)
 
-        let latencyTitle: String
-        if controller.busy {
-            latencyTitle = "测速中…"
-        } else if let delay = controller.lastDelay {
-            latencyTitle = "当前节点延迟：\(delay) ms"
-        } else {
-            latencyTitle = "测试当前节点延迟"
-        }
-        let latency = NSMenuItem(title: latencyTitle, action: #selector(testLatency), keyEquivalent: "")
-        latency.target = self
-        latency.isEnabled = controller.enabled && !controller.busy
-        menu.addItem(latency)
-
         let settings = NSMenuItem(title: "订阅设置…", action: #selector(showSubscriptionSettings), keyEquivalent: "")
         settings.target = self
         settings.isEnabled = !controller.busy
@@ -185,18 +172,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         controller.selectNode(tag, completion: nil)
     }
 
-    @objc private func testLatency() {
-        controller.testLatency { [weak self] _ in
-            guard let self else { return }
-            // NSMenu 选择菜单项后必然关闭；测速完成后自动重新弹出菜单显示结果
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                self.statusItem.button?.performClick(nil)
-            }
-        }
-    }
-
     @objc private func refreshSubscription() {
-        if !ProxySubscription.hasOwnConfig() {
+        if (try? ProxySubscription.subscriptionURL()) == nil {
             showSubscriptionSettings()
             return
         }
@@ -217,13 +194,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             statusText = controller.nodes.isEmpty
                 ? "当前状态：未配置订阅链接"
                 : "当前状态：未配置订阅链接（当前显示的是缓存节点，请粘贴并保存新的订阅链接）"
-        } else {
+        } else if (try? ProxySubscription.subscriptionURL()) != nil {
             statusText = "当前状态：已配置（可在下方查看或修改）"
+        } else {
+            statusText = "当前状态：已配置的链接无效，请修改为 http(s) 订阅链接"
         }
         let statusLabel = NSTextField(labelWithString: statusText)
         statusLabel.frame = NSRect(x: 0, y: 92, width: width, height: 18)
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.font = .systemFont(ofSize: 11)
+        statusLabel.lineBreakMode = .byTruncatingTail
+        statusLabel.toolTip = statusText
         acc.addSubview(statusLabel)
 
         let label = NSTextField(labelWithString: "订阅链接")
@@ -265,6 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             controller.refreshSubscription { error in
                 guard let error = error else { return }
                 DispatchQueue.main.async {
+                    NSApp.activate(ignoringOtherApps: true)
                     let warn = NSAlert()
                     warn.messageText = "已保存订阅地址，但更新失败"
                     warn.informativeText = error.localizedDescription

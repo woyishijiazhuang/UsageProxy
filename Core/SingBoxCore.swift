@@ -50,35 +50,9 @@ final class SingBoxAPI {
         return obj["version"] as? String
     }
 
-    func now(of group: String) -> String? {
-        let encoded = group.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? group
-        guard let (code, data) = request(method: "GET", path: "/proxies/\(encoded)"),
-              code == 200,
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        return obj["now"] as? String
-    }
-
     func select(_ tag: String) -> Bool {
         guard let (code, _) = request(method: "PUT", path: "/proxies/proxy", body: ["name": tag]) else { return false }
         return code == 200 || code == 204
-    }
-
-    func delay(tag: String, url: String = "https://www.gstatic.com/generate_204",
-               timeout: Int = 3000) -> Int? {
-        let encodedTag = tag.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? tag
-        var comps = URLComponents()
-        comps.path = "/proxies/\(encodedTag)/delay"
-        comps.queryItems = [
-            URLQueryItem(name: "timeout", value: String(timeout)),
-            URLQueryItem(name: "url", value: url),
-        ]
-        guard let query = comps.percentEncodedQuery else { return nil }
-        guard let (code, data) = request(method: "GET", path: "/proxies/\(encodedTag)/delay?\(query)", timeout: 5),
-              code == 200,
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        if let delay = obj["delay"] as? Int { return delay }
-        if let number = obj["delay"] as? NSNumber { return number.intValue }
-        return nil
     }
 }
 

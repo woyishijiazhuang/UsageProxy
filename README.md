@@ -8,9 +8,9 @@
 
 ## 功能（MVP）
 
-- **轻量**：实测 UI 进程约 53 MB footprint，sing-box 核心约 16–18 MB；对比 Clash Verge（GUI 63 MB + mihomo 48 MB ≈ 111 MB）
+- **轻量**：原生 AppKit 菜单栏应用，实测 UI 进程约 53 MB footprint，sing-box 核心约 16–18 MB
 - **订阅**：使用 UsageProxy 自己的配置文件 `~/.config/usage-proxy/config.json`，本地解析 Clash YAML（SS / VLESS + REALITY），不经过第三方转换网站
-- **节点**：菜单栏随时切换「自动选择（最快）」或任意节点；支持测试当前节点延迟
+- **节点**：菜单栏随时切换「自动选择（最快）」或任意节点
 - **分流**：
   - 私有地址 / `.local` / `localhost` → 直连
   - 国内域名（`geosite-cn`）→ 直连
@@ -49,7 +49,7 @@
 首次使用：
 
 1. 点击菜单栏图标 →「订阅设置…」，粘贴自己的 Clash 格式订阅链接（如 `...&format=clash`），保存并更新
-2. 确认节点加载完成后，点击「开启系统代理」；菜单里可切换节点、测速
+2. 确认节点加载完成后，点击「开启系统代理」；菜单里可切换节点
 
 订阅地址只保存在 UsageProxy 自己的配置文件 `~/.config/usage-proxy/config.json`（权限 600），不依赖、不读取、不修改其他应用的配置。
 
@@ -76,7 +76,7 @@ usage-proxy/
 │   ├── ProxySubscription.swift      # 最小 YAML 解析 + sing-box 配置生成 + 订阅下载
 │   ├── SingBoxCore.swift            # sing-box 子进程与 Clash API 客户端
 │   ├── SystemProxy.swift            # networksetup 系统代理快照/开启/恢复
-│   ├── ProxyController.swift        # 状态机、刷新、选节点、测速、异常重启
+│   ├── ProxyController.swift        # 状态机、刷新、选节点、异常重启
 │   └── Logging.swift
 ├── Resources/rule-sets/             # 打包的 geosite-cn.srs / geoip-cn.srs
 ├── build.sh / install.sh
