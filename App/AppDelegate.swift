@@ -186,7 +186,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func testLatency() {
-        controller.testLatency(completion: nil)
+        controller.testLatency { [weak self] _ in
+            guard let self else { return }
+            // NSMenu 选择菜单项后必然关闭；测速完成后自动重新弹出菜单显示结果
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                self.statusItem.button?.performClick(nil)
+            }
+        }
     }
 
     @objc private func refreshSubscription() {
@@ -201,21 +207,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let current = ProxySubscription.currentSubscriptionURLString() ?? ""
         let alert = NSAlert()
         alert.messageText = "UsageProxy 订阅设置"
-        alert.informativeText = "粘贴 Clash 格式订阅链接（需包含 format=clash）。配置仅保存在 ~/.config/usage-proxy/config.json，与 UsageWidgets 相互独立。"
+        alert.informativeText = "粘贴 Clash 格式订阅链接（需包含 format=clash）。配置保存在 UsageProxy 自己的 ~/.config/usage-proxy/config.json。"
         alert.alertStyle = .informational
 
         let width: CGFloat = 440
-        let acc = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 80))
+        let acc = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 112))
+        let statusText: String
+        if current.isEmpty {
+            statusText = controller.nodes.isEmpty
+                ? "当前状态：未配置订阅链接"
+                : "当前状态：未配置订阅链接（当前显示的是缓存节点，请粘贴并保存新的订阅链接）"
+        } else {
+            statusText = "当前状态：已配置（可在下方查看或修改）"
+        }
+        let statusLabel = NSTextField(labelWithString: statusText)
+        statusLabel.frame = NSRect(x: 0, y: 92, width: width, height: 18)
+        statusLabel.textColor = .secondaryLabelColor
+        statusLabel.font = .systemFont(ofSize: 11)
+        acc.addSubview(statusLabel)
+
         let label = NSTextField(labelWithString: "订阅链接")
-        label.frame = NSRect(x: 0, y: 60, width: width, height: 18)
+        label.frame = NSRect(x: 0, y: 68, width: width, height: 18)
         acc.addSubview(label)
 
-        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: width, height: 52))
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: width, height: 62))
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.borderType = .bezelBorder
-        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 52))
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 62))
         textView.isEditable = true
+        textView.isSelectable = true
         textView.isRichText = false
         textView.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
         textView.string = current
@@ -241,10 +262,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             _ = try ProxySubscription.saveSubscriptionURL(textView.string)
             log("subscription url updated")
-            controller.refreshSubscription { [weak self] error in
+            controller.refreshSubscription { error in
                 guard let error = error else { return }
                 DispatchQueue.main.async {
-                    guard self != nil else { return }
                     let warn = NSAlert()
                     warn.messageText = "已保存订阅地址，但更新失败"
                     warn.informativeText = error.localizedDescription

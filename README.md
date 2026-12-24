@@ -4,12 +4,12 @@
 
 一个原生 AppKit 菜单栏代理控制器：自身代码只负责菜单栏 UI、订阅解析、配置生成、系统代理切换和进程管理，代理数据面交给独立的 `sing-box` 子进程。
 
-面向 JustMySocks 等 Clash YAML 订阅：自动把订阅里的 Shadowsocks / VLESS 节点转成 sing-box 配置，**国内流量直连、国外流量代理**，并带 DNS 分流。
+面向 Clash YAML 订阅：自动把订阅里的 Shadowsocks / VLESS 节点转成 sing-box 配置，**国内流量直连、国外流量代理**，并带 DNS 分流。
 
 ## 功能（MVP）
 
 - **轻量**：实测 UI 进程约 53 MB footprint，sing-box 核心约 16–18 MB；对比 Clash Verge（GUI 63 MB + mihomo 48 MB ≈ 111 MB）
-- **订阅**：使用 UsageProxy 独立配置 `~/.config/usage-proxy/config.json`（不读取/不共享 UsageWidgets 的 JMS 配置），本地解析 Clash YAML（SS / VLESS + REALITY），不经过第三方转换网站
+- **订阅**：使用 UsageProxy 自己的配置文件 `~/.config/usage-proxy/config.json`，本地解析 Clash YAML（SS / VLESS + REALITY），不经过第三方转换网站
 - **节点**：菜单栏随时切换「自动选择（最快）」或任意节点；支持测试当前节点延迟
 - **分流**：
   - 私有地址 / `.local` / `localhost` → 直连
@@ -51,7 +51,7 @@
 1. 点击菜单栏图标 →「订阅设置…」，粘贴自己的 Clash 格式订阅链接（如 `...&format=clash`），保存并更新
 2. 确认节点加载完成后，点击「开启系统代理」；菜单里可切换节点、测速
 
-订阅地址只写入 UsageProxy 自己的配置文件 `~/.config/usage-proxy/config.json`，不会读取或修改 UsageWidgets 的 `~/.config/jms-widget/config.json`。
+订阅地址只保存在 UsageProxy 自己的配置文件 `~/.config/usage-proxy/config.json`（权限 600），不依赖、不读取、不修改其他应用的配置。
 
 ## 端口与文件
 
