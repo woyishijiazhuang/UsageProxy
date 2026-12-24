@@ -9,7 +9,7 @@
 ## 功能（MVP）
 
 - **轻量**：实测 UI 进程约 53 MB footprint，sing-box 核心约 16–18 MB；对比 Clash Verge（GUI 63 MB + mihomo 48 MB ≈ 111 MB）
-- **订阅**：读取 `~/.config/jms-widget/config.json` 里的 JMS 订阅链接，本地解析 Clash YAML（SS / VLESS + REALITY），不经过第三方转换网站
+- **订阅**：使用 UsageProxy 独立配置 `~/.config/usage-proxy/config.json`（不读取/不共享 UsageWidgets 的 JMS 配置），本地解析 Clash YAML（SS / VLESS + REALITY），不经过第三方转换网站
 - **节点**：菜单栏随时切换「自动选择（最快）」或任意节点；支持测试当前节点延迟
 - **分流**：
   - 私有地址 / `.local` / `localhost` → 直连
@@ -19,6 +19,7 @@
   - DNS 同步分流：国内域名/私有域名走国内 DNS 直连，国外域名走代理 DNS（Cloudflare DoH）
 - **系统代理**：一键开启 HTTP / HTTPS / SOCKS 系统代理（127.0.0.1:17890），关闭或退出时恢复开启前的系统代理状态
 - **生命周期**：核心作为独立子进程运行，退出应用时自动停止核心并恢复系统代理；核心意外退出会在开启状态下自动尝试重启
+- **订阅设置**：菜单栏「订阅设置…」可直接修改订阅链接并立即更新，配置独立保存在 `~/.config/usage-proxy/config.json`（权限 600）
 - **开机启动**：菜单栏里可一键开关（LaunchAgent）
 - **日志**：`~/Library/Logs/UsageProxy.log` 与 `~/Library/Application Support/UsageProxy/singbox.log`
 
@@ -47,14 +48,16 @@
 
 首次使用：
 
-1. 确保已有 `~/.config/jms-widget/config.json`（JustMySocks 配置文件，权限建议 600）
-2. 点击菜单栏图标 →「更新订阅」确认节点已加载
-3. 点击「开启系统代理」；菜单里可切换节点、测速
+1. 点击菜单栏图标 →「订阅设置…」，粘贴自己的 Clash 格式订阅链接（如 `...&format=clash`），保存并更新
+2. 确认节点加载完成后，点击「开启系统代理」；菜单里可切换节点、测速
+
+订阅地址只写入 UsageProxy 自己的配置文件 `~/.config/usage-proxy/config.json`，不会读取或修改 UsageWidgets 的 `~/.config/jms-widget/config.json`。
 
 ## 端口与文件
 
 - 本地混合代理：`127.0.0.1:17890`（HTTP + SOCKS5）
 - sing-box Clash API：`127.0.0.1:17891`（`Authorization: Bearer <本地随机密钥>`）
+- 订阅配置：`~/.config/usage-proxy/config.json`（权限 600）
 - 应用支持目录：`~/Library/Application Support/UsageProxy/`
   - `singbox.json`（权限 600）
   - `subscription.yaml`（权限 600）

@@ -170,16 +170,45 @@ enum ProxySubscription {
         let port: Int
     }
 
-    static func jmsSubscriptionURL() throws -> URL {
-        guard FileManager.default.fileExists(atPath: AppPaths.jmsConfig.path) else {
-            throw ProxyError.missingJMSConfig
-        }
-        guard let data = try? Data(contentsOf: AppPaths.jmsConfig),
+    static func hasOwnConfig() -> Bool {
+        FileManager.default.fileExists(atPath: AppPaths.subscriptionConfig.path)
+    }
+
+    static func currentSubscriptionURLString() -> String? {
+        guard let data = try? Data(contentsOf: AppPaths.subscriptionConfig),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let urlString = obj["url"] as? String,
-              let url = URL(string: urlString),
-              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
-            throw ProxyError.badJMSConfig
+              !urlString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    @discardableResult
+    static func saveSubscriptionURL(_ raw: String) throws -> URL {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = url.host, !host.isEmpty else {
+            throw ProxyError.invalidSubscriptionURL
+        }
+        let fm = FileManager.default
+        let dir = AppPaths.subscriptionConfig.deletingLastPathComponent()
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path)
+        let data = try JSONSerialization.data(withJSONObject: ["url": trimmed],
+                                              options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: AppPaths.subscriptionConfig, options: .atomic)
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: AppPaths.subscriptionConfig.path)
+        return url
+    }
+
+    static func subscriptionURL() throws -> URL {
+        guard let urlString = currentSubscriptionURLString() else {
+            throw ProxyError.missingSubscriptionConfig
+        }
+        guard let url = URL(string: urlString),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = url.host, !host.isEmpty else {
+            throw ProxyError.invalidSubscriptionURL
         }
         return url
     }
@@ -198,7 +227,7 @@ enum ProxySubscription {
     }
 
     static func fetchAndCache() throws -> String {
-        let url = try jmsSubscriptionURL()
+        let url = try subscriptionURL()
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 20
         cfg.timeoutIntervalForResource = 30

@@ -143,6 +143,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         latency.isEnabled = controller.enabled && !controller.busy
         menu.addItem(latency)
 
+        let settings = NSMenuItem(title: "订阅设置…", action: #selector(showSubscriptionSettings), keyEquivalent: "")
+        settings.target = self
+        settings.isEnabled = !controller.busy
+        menu.addItem(settings)
+
         let refresh = NSMenuItem(title: "更新订阅", action: #selector(refreshSubscription), keyEquivalent: "")
         refresh.target = self
         refresh.isEnabled = !controller.busy
@@ -185,7 +190,73 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func refreshSubscription() {
+        if !ProxySubscription.hasOwnConfig() {
+            showSubscriptionSettings()
+            return
+        }
         controller.refreshSubscription(completion: nil)
+    }
+
+    @objc private func showSubscriptionSettings() {
+        let current = ProxySubscription.currentSubscriptionURLString() ?? ""
+        let alert = NSAlert()
+        alert.messageText = "UsageProxy 订阅设置"
+        alert.informativeText = "粘贴 Clash 格式订阅链接（需包含 format=clash）。配置仅保存在 ~/.config/usage-proxy/config.json，与 UsageWidgets 相互独立。"
+        alert.alertStyle = .informational
+
+        let width: CGFloat = 440
+        let acc = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 80))
+        let label = NSTextField(labelWithString: "订阅链接")
+        label.frame = NSRect(x: 0, y: 60, width: width, height: 18)
+        acc.addSubview(label)
+
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: width, height: 52))
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.borderType = .bezelBorder
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 52))
+        textView.isEditable = true
+        textView.isRichText = false
+        textView.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        textView.string = current
+        textView.textContainerInset = NSSize(width: 4, height: 6)
+        textView.isHorizontallyResizable = false
+        textView.isVerticallyResizable = true
+        textView.autoresizingMask = [.width]
+        textView.textContainer?.widthTracksTextView = true
+        textView.textContainer?.containerSize = NSSize(width: width, height: .greatestFiniteMagnitude)
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
+        textView.isAutomaticSpellingCorrectionEnabled = false
+        scroll.documentView = textView
+        acc.addSubview(scroll)
+        alert.accessoryView = acc
+
+        alert.addButton(withTitle: "保存并更新")
+        alert.addButton(withTitle: "取消")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+        do {
+            _ = try ProxySubscription.saveSubscriptionURL(textView.string)
+            log("subscription url updated")
+            controller.refreshSubscription { [weak self] error in
+                guard let error = error else { return }
+                DispatchQueue.main.async {
+                    guard self != nil else { return }
+                    let warn = NSAlert()
+                    warn.messageText = "已保存订阅地址，但更新失败"
+                    warn.informativeText = error.localizedDescription
+                    warn.runModal()
+                }
+            }
+        } catch {
+            let warn = NSAlert()
+            warn.messageText = "订阅地址无效"
+            warn.informativeText = error.localizedDescription
+            warn.runModal()
+        }
     }
 
     @objc private func openLog() {

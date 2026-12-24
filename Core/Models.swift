@@ -69,8 +69,8 @@ struct ProxyOutboundSpec {
 }
 
 enum ProxyError: LocalizedError {
-    case missingJMSConfig
-    case badJMSConfig
+    case missingSubscriptionConfig
+    case invalidSubscriptionURL
     case subscriptionHTTP(Int)
     case subscriptionEmpty
     case subscriptionParse(String)
@@ -83,10 +83,10 @@ enum ProxyError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .missingJMSConfig:
-            return "未找到 JMS 配置 ~/.config/jms-widget/config.json"
-        case .badJMSConfig:
-            return "JMS 配置文件无效"
+        case .missingSubscriptionConfig:
+            return "尚未配置订阅地址，请在菜单「订阅设置…」中填写"
+        case .invalidSubscriptionURL:
+            return "订阅地址无效，请填写 http(s) 订阅链接"
         case .subscriptionHTTP(let code):
             return "订阅请求失败（HTTP \(code)）"
         case .subscriptionEmpty:
@@ -123,6 +123,6 @@ struct AppPaths {
     static let subscriptionCache = appSupport.appendingPathComponent("subscription.yaml")
     static let coreLog = appSupport.appendingPathComponent("singbox.log")
     static let appLog = home.appendingPathComponent("Library/Logs/UsageProxy.log")
-    static let jmsConfig = home.appendingPathComponent(".config/jms-widget/config.json")
+    static let subscriptionConfig = home.appendingPathComponent(".config/usage-proxy/config.json")
     static let launchAgent = home.appendingPathComponent("Library/LaunchAgents/com.usageproxy.app.plist")
 }
