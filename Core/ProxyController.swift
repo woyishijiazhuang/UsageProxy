@@ -175,7 +175,9 @@ final class ProxyController {
         onStateChange?()
         workQueue.async { [weak self] in
             guard let self else { return }
-            SystemProxy.restore()
+            if SystemProxy.hasSnapshot() || self.enabled {
+                SystemProxy.restore()
+            }
             self.core.stop()
             DispatchQueue.main.async {
                 self.api = nil
@@ -195,9 +197,17 @@ final class ProxyController {
     /// 退出应用时同步关闭核心并恢复系统代理
     func shutdownSync() {
         log("shutting down proxy controller")
-        SystemProxy.restore()
+        if SystemProxy.hasSnapshot() || enabled {
+            SystemProxy.restore()
+        }
         core.stop()
         defaults.set(false, forKey: "proxyEnabled")
+    }
+
+    /// 被新实例接管时只停止核心，保留系统代理状态/快照/开启标记，由新实例继续接管
+    func shutdownForTakeover() {
+        log("shutting down for takeover")
+        core.stop()
     }
 
     // MARK: Subscription / config
@@ -293,11 +303,25 @@ final class ProxyController {
                 }
                 log("subscription refreshed nodes=\(newNodes.count)")
             } catch {
-                DispatchQueue.main.async {
-                    self.busy = false
-                    self.statusMessage = error.localizedDescription
-                    self.onStateChange?()
-                    completion?(error)
+                if wasEnabled && !self.core.isRunning {
+                    self.core.stop()
+                    if SystemProxy.hasSnapshot() { SystemProxy.restore() }
+                    DispatchQueue.main.async {
+                        self.api = nil
+                        self.enabled = false
+                        self.busy = false
+                        self.defaults.set(false, forKey: "proxyEnabled")
+                        self.statusMessage = error.localizedDescription
+                        self.onStateChange?()
+                        completion?(error)
+                    }
+                } else {
+                    DispatchQueue.main.async {
+                        self.busy = false
+                        self.statusMessage = error.localizedDescription
+                        self.onStateChange?()
+                        completion?(error)
+                    }
                 }
                 log("refresh subscription failed: \(error.localizedDescription)")
             }
@@ -312,11 +336,11 @@ final class ProxyController {
             completion?(ProxyError.apiFailed("未知节点"))
             return
         }
-        selectedTag = tag
-        defaults.set(tag, forKey: "selectedTag")
-        lastDelay = nil
-        lastDelayNode = nil
         if !enabled {
+            selectedTag = tag
+            defaults.set(tag, forKey: "selectedTag")
+            lastDelay = nil
+            lastDelayNode = nil
             onStateChange?()
             completion?(nil)
             return
@@ -326,6 +350,7 @@ final class ProxyController {
             return
         }
         busy = true
+        statusMessage = nil
         onStateChange?()
         workQueue.async { [weak self] in
             let ok = api.select(tag)
@@ -333,6 +358,10 @@ final class ProxyController {
                 guard let self else { return }
                 self.busy = false
                 if ok {
+                    self.selectedTag = tag
+                    self.defaults.set(tag, forKey: "selectedTag")
+                    self.lastDelay = nil
+                    self.lastDelayNode = nil
                     self.statusMessage = nil
                     self.onStateChange?()
                     completion?(nil)

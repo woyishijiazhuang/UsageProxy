@@ -107,6 +107,7 @@ final class SingBoxCore {
         guard FileManager.default.isExecutableFile(atPath: binaryURL.path) else {
             throw ProxyError.missingResource("bin/sing-box")
         }
+        killStaleProcesses()
         let fm = FileManager.default
         if !fm.fileExists(atPath: logURL.path) {
             fm.createFile(atPath: logURL.path, contents: nil)
@@ -188,5 +189,33 @@ final class SingBoxCore {
     private func closeLog() {
         try? logHandle?.close()
         logHandle = nil
+    }
+
+    /// 上次进程被强杀/崩溃时可能留下孤儿 sing-box 进程，占用本地端口；启动前按配置路径清理。
+    private func killStaleProcesses() {
+        func pids() -> [Int32] {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+            p.arguments = ["-f", configURL.path]
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = FileHandle.nullDevice
+            do { try p.run() } catch { return [] }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            p.waitUntilExit()
+            let text = String(data: data, encoding: .utf8) ?? ""
+            return text.components(separatedBy: "\n").compactMap { Int32($0.trimmingCharacters(in: .whitespaces)) }
+        }
+        let stale = pids()
+        guard !stale.isEmpty else { return }
+        log("killing stale sing-box processes pid=\(stale)")
+        for pid in stale { kill(pid, SIGTERM) }
+        usleep(200_000)
+        let remaining = pids()
+        for pid in remaining { kill(pid, SIGKILL) }
+        if !remaining.isEmpty {
+            usleep(100_000)
+            log("force killed stale sing-box pid=\(remaining)")
+        }
     }
 }

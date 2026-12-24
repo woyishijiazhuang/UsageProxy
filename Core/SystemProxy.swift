@@ -137,7 +137,21 @@ enum SystemProxy {
         let services = listServices()
         guard !services.isEmpty else { throw ProxyError.systemProxyFailed("未找到网络服务") }
 
-        if loadSnapshot() == nil {
+        if var snap = loadSnapshot() {
+            let existing = Set(snap.map { $0.service })
+            let missing = services.filter { !existing.contains($0) }
+            if !missing.isEmpty {
+                for service in missing {
+                    snap.append(ServiceProxySnapshot(
+                        service: service,
+                        web: getSetting("getwebproxy", service: service),
+                        secureWeb: getSetting("getsecurewebproxy", service: service),
+                        socks: getSetting("getsocksfirewallproxy", service: service)))
+                }
+                saveSnapshot(snap)
+                log("system proxy snapshot extended services=\(missing.joined(separator: ","))")
+            }
+        } else {
             let snap = services.map { service in
                 ServiceProxySnapshot(
                     service: service,

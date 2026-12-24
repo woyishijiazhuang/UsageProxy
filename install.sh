@@ -11,24 +11,42 @@ UID_NUM="$(id -u)"
 build_and_install() {
     ./build.sh
     local had_autostart=0
-    if [ -f "$LA" ]; then
-        had_autostart=1
-        launchctl bootout "gui/$UID_NUM" "$LA" 2>/dev/null || true
+    local was_enabled=0
+    if [ -f "$LA" ]; then had_autostart=1; fi
+    if defaults read com.usageproxy.app proxyEnabled 2>/dev/null | grep -qE '1|true|YES'; then
+        was_enabled=1
     fi
-    mkdir -p "$HOME/Applications"
-    # 先正常关闭旧实例，让它恢复系统代理并停掉核心
+    # 先让旧实例优雅退出：停止核心并恢复系统代理（最多等待 12 秒）
     if pgrep -x UsageProxy >/dev/null 2>&1; then
-        osascript -e 'tell application id "com.usageproxy.app" to quit' 2>/dev/null || true
-        sleep 1
-        pkill -x UsageProxy 2>/dev/null || true
-        sleep 1
+        osascript -e 'tell application id "com.usageproxy.app" to quit' >/dev/null 2>&1 || true
+        for _ in $(seq 1 40); do
+            pgrep -x UsageProxy >/dev/null 2>&1 || break
+            sleep 0.3
+        done
     fi
+    # 先卸载 launchd 服务，避免 pkill 后被 KeepAlive 立刻拉起或与 bootout 竞态
+    launchctl bootout "gui/$UID_NUM" "$LA" 2>/dev/null || true
+    if pgrep -x UsageProxy >/dev/null 2>&1; then
+        echo "==> 旧实例未在超时内退出，强制结束"
+        pkill -x UsageProxy 2>/dev/null || true
+        sleep 0.5
+    fi
+    # 清理可能残留的旧核心
+    pkill -f "$DEST/Contents/Resources/bin/sing-box" 2>/dev/null || true
+    sleep 0.3
+    mkdir -p "$HOME/Applications"
     rm -rf "$DEST"
     cp -R dist/UsageProxy.app "$DEST"
-    open "$DEST"
+    # 保留用户原先的代理开启状态（优雅退出会把它写成 false，新实例启动前恢复）
+    if [ "$was_enabled" = "1" ]; then
+        defaults write com.usageproxy.app proxyEnabled -bool true
+    fi
     if [ "$had_autostart" = "1" ]; then
-        sleep 1
+        write_launchagent
+        launchctl enable "gui/$UID_NUM/$LABEL" 2>/dev/null || true
         launchctl bootstrap "gui/$UID_NUM" "$LA" 2>/dev/null || true
+    else
+        open "$DEST"
     fi
 }
 
@@ -70,8 +88,8 @@ case "${1:-install}" in
     autostart)
         [ -d "$DEST" ] || build_and_install
         write_launchagent
-        launchctl bootout "gui/$UID_NUM" "$LA" 2>/dev/null || true
-        launchctl bootstrap "gui/$UID_NUM" "$LA"
+        launchctl enable "gui/$UID_NUM/$LABEL" 2>/dev/null || true
+        launchctl bootstrap "gui/$UID_NUM" "$LA" 2>/dev/null || true
         echo "==> 已开启开机自启（${LABEL}）"
         ;;
     noautostart)

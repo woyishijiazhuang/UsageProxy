@@ -29,7 +29,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        controller?.shutdownSync()
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: "takeoverPending") {
+            controller?.shutdownForTakeover()
+            defaults.set(false, forKey: "takeoverPending")
+            defaults.synchronize()
+        } else {
+            controller?.shutdownSync()
+        }
         return .terminateNow
     }
 
@@ -210,8 +217,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let fm = FileManager.default
         let uid = getuid()
         if fm.fileExists(atPath: launchAgentURL.path) {
-            runLaunchctl(["bootout", "gui/\(uid)", launchAgentURL.path])
             try? fm.removeItem(at: launchAgentURL)
+            // 不要 bootout 正在运行的当前实例；disable 阻止 launchd 再拉起，当前会话继续运行
+            runLaunchctl(["disable", "gui/\(uid)/\(launchAgentLabel)"])
             log("autostart disabled")
         } else {
             let exe = Bundle.main.executablePath ?? CommandLine.arguments[0]
@@ -244,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 try fm.createDirectory(at: launchAgentURL.deletingLastPathComponent(),
                                        withIntermediateDirectories: true)
                 try plist.write(to: launchAgentURL, atomically: true, encoding: .utf8)
-                runLaunchctl(["bootout", "gui/\(uid)", launchAgentURL.path])
+                runLaunchctl(["enable", "gui/\(uid)/\(launchAgentLabel)"])
                 runLaunchctl(["bootstrap", "gui/\(uid)", launchAgentURL.path])
                 log("autostart enabled exe=\(exe)")
             } catch {
