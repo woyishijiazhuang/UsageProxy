@@ -43,7 +43,7 @@
 ./install.sh noautostart  # 关闭开机自启
 ./install.sh uninstall    # 卸载 App 和开机自启（源码/配置保留）
 
-./build.sh                # 只重新编译，产物在 dist/UsageProxy.app
+./build.sh                # 只重新编译，产物在隐藏目录 .build/UsageProxy.app（日常使用只打开 ~/Applications 下的安装副本）
 ```
 
 首次使用：

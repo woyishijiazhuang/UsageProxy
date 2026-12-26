@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="UsageProxy"
-DIST="dist"
+# 产物放隐藏目录，避免 Spotlight / LaunchServices 把构建产物当成第二个已安装应用（否则“打开方式”/启动台会出现重复图标）
+DIST=".build"
 APP="$DIST/$APP_NAME.app"
 SB_VERSION="1.14.11"
 
@@ -114,5 +115,11 @@ NOTICE
 
 echo "==> 临时签名"
 codesign --force --sign - --requirements '=designated => identifier "com.usageproxy.app"' "$APP" >/dev/null 2>&1 || true
+
+# 确保构建产物不留在 LaunchServices 注册表里，只有 ~/Applications 下的安装副本对外可见
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+if [ -x "$LSREGISTER" ]; then
+    "$LSREGISTER" -u "$(pwd)/$APP" >/dev/null 2>&1 || true
+fi
 
 echo "==> 构建完成: $(pwd)/$APP"

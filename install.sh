@@ -7,6 +7,13 @@ DEST="$HOME/Applications/UsageProxy.app"
 LA="$HOME/Library/LaunchAgents/com.usageproxy.app.plist"
 LABEL="com.usageproxy.app"
 UID_NUM="$(id -u)"
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+
+register_installed_app() {
+    if [ -x "$LSREGISTER" ]; then
+        "$LSREGISTER" -f "$DEST" >/dev/null 2>&1 || true
+    fi
+}
 
 build_and_install() {
     ./build.sh
@@ -36,7 +43,8 @@ build_and_install() {
     sleep 0.3
     mkdir -p "$HOME/Applications"
     rm -rf "$DEST"
-    cp -R dist/UsageProxy.app "$DEST"
+    cp -R .build/UsageProxy.app "$DEST"
+    register_installed_app
     # 保留用户原先的代理开启状态（优雅退出会把它写成 false，新实例启动前恢复）
     if [ "$was_enabled" = "1" ]; then
         defaults write com.usageproxy.app proxyEnabled -bool true
